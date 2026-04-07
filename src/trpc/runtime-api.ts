@@ -234,14 +234,6 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 						error: "No runnable agent command is configured. Open Settings, install a supported CLI, and select it.",
 					};
 				}
-				const piReadiness =
-					resolved.agentId === "pi"
-						? await probePiReadiness({
-								binary: resolved.binary,
-								args: resolved.args,
-								cwd: taskCwd,
-							})
-						: null;
 				const summary = await terminalManager.startTaskSession({
 					taskId: body.taskId,
 					agentId: resolved.agentId,
@@ -259,9 +251,6 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 				});
 
 				let nextSummary = summary;
-				if (piReadiness?.status === "not_ready") {
-					nextSummary = terminalManager.transitionToReview(body.taskId, "hook") ?? nextSummary;
-				}
 				if (shouldCaptureTurnCheckpoint) {
 					try {
 						const nextTurn = (nextSummary.latestTurnCheckpoint?.turn ?? 0) + 1;

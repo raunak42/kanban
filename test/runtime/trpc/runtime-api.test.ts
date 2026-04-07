@@ -848,31 +848,19 @@ describe("createRuntimeApi startTaskSession", () => {
 		expect(clineTaskSessionService.startTaskSession).not.toHaveBeenCalled();
 	});
 
-	it("moves Pi tasks to review when readiness probe reports a startup error", async () => {
+	it("starts Pi tasks without adding special startup transitions", async () => {
 		taskWorktreeMocks.resolveTaskCwd.mockResolvedValue("/tmp/existing-worktree");
 		agentRegistryMocks.resolveAgentCommand.mockReturnValue({
 			agentId: "pi",
 			label: "Pi",
 			command: "pi",
 			binary: "pi",
-			args: [],
-		});
-		piReadinessMocks.probePiReadiness.mockResolvedValue({
-			status: "not_ready",
-			reason: "missing_api_key",
-			message:
-				"Pi is not ready: No API key found for openai-codex. Use /login or set an API key environment variable.",
-			rawMessage: "No API key found for openai-codex. Use /login or set an API key environment variable.",
+			args: ["--model", "gpt-5.4"],
 		});
 
-		const reviewSummary = createSummary({
-			agentId: "pi",
-			state: "awaiting_review",
-			reviewReason: "hook",
-		});
+		const runningSummary = createSummary({ agentId: "pi" });
 		const terminalManager = {
-			startTaskSession: vi.fn(async () => createSummary({ agentId: "pi" })),
-			transitionToReview: vi.fn(() => reviewSummary),
+			startTaskSession: vi.fn(async () => runningSummary),
 			applyTurnCheckpoint: vi.fn(),
 		};
 		const clineTaskSessionService = createClineTaskSessionServiceMock();
@@ -904,78 +892,9 @@ describe("createRuntimeApi startTaskSession", () => {
 
 		expect(response).toEqual({
 			ok: true,
-			summary: reviewSummary,
+			summary: runningSummary,
 		});
-		expect(piReadinessMocks.probePiReadiness).toHaveBeenCalledWith({
-			binary: "pi",
-			args: [],
-			cwd: "/tmp/existing-worktree",
-		});
-		expect(terminalManager.startTaskSession).toHaveBeenCalledWith(
-			expect.objectContaining({
-				agentId: "pi",
-				binary: "pi",
-				args: [],
-				cwd: "/tmp/existing-worktree",
-			}),
-		);
-		expect(terminalManager.transitionToReview).toHaveBeenCalledWith("task-1", "hook");
-		expect(clineTaskSessionService.startTaskSession).not.toHaveBeenCalled();
-	});
-
-	it("allows Pi task starts to proceed when readiness is unknown", async () => {
-		taskWorktreeMocks.resolveTaskCwd.mockResolvedValue("/tmp/existing-worktree");
-		agentRegistryMocks.resolveAgentCommand.mockReturnValue({
-			agentId: "pi",
-			label: "Pi",
-			command: "pi",
-			binary: "pi",
-			args: ["--model", "gpt-5.4"],
-		});
-		piReadinessMocks.probePiReadiness.mockResolvedValue({
-			status: "unknown",
-			reason: null,
-			message: null,
-			rawMessage: null,
-		});
-
-		const terminalManager = {
-			startTaskSession: vi.fn(async () => createSummary({ agentId: "pi" })),
-			applyTurnCheckpoint: vi.fn(),
-		};
-		const clineTaskSessionService = createClineTaskSessionServiceMock();
-		const api = createRuntimeApi({
-			getActiveWorkspaceId: vi.fn(() => "workspace-1"),
-			loadScopedRuntimeConfig: vi.fn(async () => {
-				const runtimeConfigState = createRuntimeConfigState();
-				runtimeConfigState.selectedAgentId = "pi";
-				return runtimeConfigState;
-			}),
-			setActiveRuntimeConfig: vi.fn(),
-			getScopedTerminalManager: vi.fn(async () => terminalManager as never),
-			getScopedClineTaskSessionService: vi.fn(async () => clineTaskSessionService as never),
-			resolveInteractiveShellCommand: vi.fn(),
-			runCommand: vi.fn(),
-		});
-
-		const response = await api.startTaskSession(
-			{
-				workspaceId: "workspace-1",
-				workspacePath: "/tmp/repo",
-			},
-			{
-				taskId: "task-1",
-				baseRef: "main",
-				prompt: "Continue task",
-			},
-		);
-
-		expect(response.ok).toBe(true);
-		expect(piReadinessMocks.probePiReadiness).toHaveBeenCalledWith({
-			binary: "pi",
-			args: ["--model", "gpt-5.4"],
-			cwd: "/tmp/existing-worktree",
-		});
+		expect(piReadinessMocks.probePiReadiness).not.toHaveBeenCalled();
 		expect(terminalManager.startTaskSession).toHaveBeenCalledWith(
 			expect.objectContaining({
 				agentId: "pi",
@@ -984,6 +903,7 @@ describe("createRuntimeApi startTaskSession", () => {
 				cwd: "/tmp/existing-worktree",
 			}),
 		);
+		expect(clineTaskSessionService.startTaskSession).not.toHaveBeenCalled();
 	});
 
 	it("prefers OAuth api key when cline OAuth credentials are configured", async () => {
