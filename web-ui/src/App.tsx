@@ -88,9 +88,6 @@ export default function App(): ReactElement {
 	const [isClearTrashDialogOpen, setIsClearTrashDialogOpen] = useState(false);
 	const [isGitHistoryOpen, setIsGitHistoryOpen] = useState(false);
 	const [pendingTaskStartAfterEditId, setPendingTaskStartAfterEditId] = useState<string | null>(null);
-	const [sendOriginalPromptLoadingByTaskId, setSendOriginalPromptLoadingByTaskId] = useState<Record<string, boolean>>(
-		{},
-	);
 	const taskEditorResetRef = useRef<() => void>(() => {});
 	const lastStreamErrorRef = useRef<string | null>(null);
 	const handleProjectSwitchStart = useCallback(() => {
@@ -98,7 +95,6 @@ export default function App(): ReactElement {
 		setSelectedTaskId(null);
 		setIsGitHistoryOpen(false);
 		setPendingTaskStartAfterEditId(null);
-		setSendOriginalPromptLoadingByTaskId({});
 		taskEditorResetRef.current();
 	}, []);
 	const {
@@ -506,7 +502,6 @@ export default function App(): ReactElement {
 		setSelectedTaskId(null);
 		resetTaskEditorState();
 		setIsClearTrashDialogOpen(false);
-		setSendOriginalPromptLoadingByTaskId({});
 		resetGitActionState();
 		resetProjectNavigationState();
 		resetTerminalPanelsState();
@@ -644,57 +639,6 @@ export default function App(): ReactElement {
 		handleStartTaskFromBoard(pendingTaskStartAfterEditId);
 		setPendingTaskStartAfterEditId(null);
 	}, [board, handleStartTaskFromBoard, pendingTaskStartAfterEditId]);
-
-	const handleSendOriginalTaskPrompt = useCallback(
-		async (taskId: string): Promise<void> => {
-			const task = findCardSelection(board, taskId)?.card;
-			if (!task) {
-				notifyError("Could not find the task to resend its original prompt.");
-				return;
-			}
-			const prompt = task.prompt.trim();
-			if (!prompt) {
-				notifyError("This task does not have an original prompt to send.");
-				return;
-			}
-			setSendOriginalPromptLoadingByTaskId((current) => ({
-				...current,
-				[taskId]: true,
-			}));
-			try {
-				const pasted = await sendTaskSessionInput(taskId, prompt, {
-					appendNewline: false,
-					preferTerminal: false,
-					mode: "paste",
-					clearNeedsManualPromptResend: true,
-				});
-				if (!pasted.ok) {
-					notifyError(pasted.message ?? "Could not send the original task prompt.");
-					return;
-				}
-				await new Promise<void>((resolve) => {
-					setTimeout(resolve, 200);
-				});
-				const submitted = await sendTaskSessionInput(taskId, "\r", {
-					appendNewline: false,
-					preferTerminal: false,
-				});
-				if (!submitted.ok) {
-					notifyError(submitted.message ?? "Could not submit the original task prompt.");
-				}
-			} finally {
-				setSendOriginalPromptLoadingByTaskId((current) => {
-					if (!current[taskId]) {
-						return current;
-					}
-					const next = { ...current };
-					delete next[taskId];
-					return next;
-				});
-			}
-		},
-		[board, sendTaskSessionInput],
-	);
 
 	const detailSession = selectedCard
 		? (sessions[selectedCard.card.id] ?? createIdleTaskSession(selectedCard.card.id))
@@ -1047,8 +991,6 @@ export default function App(): ReactElement {
 									streamedClineChatMessages={selectedTaskChatMessages}
 									onMoveToTrash={handleMoveToTrash}
 									isMoveToTrashLoading={moveToTrashLoadingById[selectedCard.card.id] ?? false}
-									onSendOriginalTaskPrompt={handleSendOriginalTaskPrompt}
-									sendOriginalPromptLoadingByTaskId={sendOriginalPromptLoadingByTaskId}
 									gitHistoryPanel={
 										isGitHistoryOpen ? (
 											<GitHistoryView workspaceId={currentProjectId} gitHistory={gitHistory} />

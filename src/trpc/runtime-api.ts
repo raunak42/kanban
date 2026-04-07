@@ -260,10 +260,7 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 
 				let nextSummary = summary;
 				if (piReadiness?.status === "not_ready") {
-					nextSummary = terminalManager.applyWarningMessage(body.taskId, piReadiness.message) ?? nextSummary;
-					if (body.prompt.trim().length > 0) {
-						nextSummary = terminalManager.applyNeedsManualPromptResend(body.taskId, true) ?? nextSummary;
-					}
+					nextSummary = terminalManager.transitionToReview(body.taskId, "hook") ?? nextSummary;
 				}
 				if (shouldCaptureTurnCheckpoint) {
 					try {

@@ -523,51 +523,6 @@ describe("BoardCard", () => {
 		expect(container.textContent).toContain(preview);
 	});
 
-	it("shows a user action needed tag for running cards with warnings", async () => {
-		await act(async () => {
-			root.render(
-				<TooltipProvider>
-					<BoardCard
-						card={createCard()}
-						index={0}
-						columnId="in_progress"
-						sessionSummary={createSummary("running", {
-							agentId: "pi",
-							warningMessage: "Pi is not ready: No API key found for openai-codex. Use /login in the terminal.",
-						})}
-					/>
-				</TooltipProvider>,
-			);
-		});
-
-		expect(container.textContent).toContain("User action needed");
-		expect(container.textContent).toContain("Waiting for user action");
-		expect(container.textContent).not.toContain("Thinking...");
-		expect(container.querySelector("svg.text-status-orange")).toBeTruthy();
-		expect(container.querySelector("svg.animate-spin")).toBeFalsy();
-	});
-
-	it("keeps the user action tag visible while Pi still needs manual prompt resend", async () => {
-		await act(async () => {
-			root.render(
-				<TooltipProvider>
-					<BoardCard
-						card={createCard()}
-						index={0}
-						columnId="in_progress"
-						sessionSummary={createSummary("running", {
-							agentId: "pi",
-							warningMessage: null,
-							needsManualPromptResend: true,
-						})}
-					/>
-				</TooltipProvider>,
-			);
-		});
-
-		expect(container.textContent).toContain("User action needed");
-	});
-
 	it("keeps Pi cards on thinking while running even if a final-looking activity text appears", async () => {
 		await act(async () => {
 			root.render(

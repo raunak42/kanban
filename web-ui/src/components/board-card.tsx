@@ -125,9 +125,6 @@ function getCardSessionActivity(summary: RuntimeTaskSessionSummary | undefined):
 	if (!summary) {
 		return null;
 	}
-	if (summary.state === "running" && (summary.warningMessage?.trim() || summary.needsManualPromptResend === true)) {
-		return { dotColor: SESSION_ACTIVITY_COLOR.waiting, text: "Waiting for user action" };
-	}
 	const hookActivity = summary.latestHookActivity;
 	const activityText = hookActivity?.activityText?.trim();
 	const toolName = hookActivity?.toolName?.trim() ?? null;
@@ -379,12 +376,6 @@ export function BoardCard({
 		});
 	}, [descriptionFont, descriptionWidth, displayPromptSplit.description]);
 
-	const warningMessage = sessionSummary?.warningMessage?.trim() || null;
-	const showUserActionTag =
-		columnId === "in_progress" &&
-		sessionSummary?.state === "running" &&
-		(Boolean(warningMessage) || sessionSummary?.needsManualPromptResend === true);
-
 	const sessionPreviewDisplay = useMemo(() => {
 		if (!sessionActivity?.text) {
 			return {
@@ -410,9 +401,6 @@ export function BoardCard({
 		if (columnId === "in_progress") {
 			if (sessionSummary?.state === "failed") {
 				return <AlertCircle size={12} className="text-status-red" />;
-			}
-			if (sessionSummary?.warningMessage?.trim() || sessionSummary?.needsManualPromptResend === true) {
-				return <AlertCircle size={12} className="text-status-orange" />;
 			}
 			return <Spinner size={12} />;
 		}
@@ -633,19 +621,6 @@ export function BoardCard({
 											)
 										) : null}
 									</p>
-								</div>
-							) : null}
-							{showUserActionTag ? (
-								<div className="mt-[6px]">
-									<Tooltip
-										content={
-											warningMessage ?? "Finish the required Pi setup, then resend the original task prompt."
-										}
-									>
-										<span className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-status-orange/15 text-status-orange">
-											User action needed
-										</span>
-									</Tooltip>
 								</div>
 							) : null}
 							{sessionActivity ? (

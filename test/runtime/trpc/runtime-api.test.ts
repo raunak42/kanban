@@ -848,7 +848,7 @@ describe("createRuntimeApi startTaskSession", () => {
 		expect(clineTaskSessionService.startTaskSession).not.toHaveBeenCalled();
 	});
 
-	it("starts Pi and applies a warning when readiness probe reports a startup error", async () => {
+	it("moves Pi tasks to review when readiness probe reports a startup error", async () => {
 		taskWorktreeMocks.resolveTaskCwd.mockResolvedValue("/tmp/existing-worktree");
 		agentRegistryMocks.resolveAgentCommand.mockReturnValue({
 			agentId: "pi",
@@ -865,15 +865,14 @@ describe("createRuntimeApi startTaskSession", () => {
 			rawMessage: "No API key found for openai-codex. Use /login or set an API key environment variable.",
 		});
 
-		const warnedSummary = createSummary({
+		const reviewSummary = createSummary({
 			agentId: "pi",
-			warningMessage:
-				"Pi is not ready: No API key found for openai-codex. Use /login or set an API key environment variable.",
+			state: "awaiting_review",
+			reviewReason: "hook",
 		});
 		const terminalManager = {
 			startTaskSession: vi.fn(async () => createSummary({ agentId: "pi" })),
-			applyWarningMessage: vi.fn(() => warnedSummary),
-			applyNeedsManualPromptResend: vi.fn(() => ({ ...warnedSummary, needsManualPromptResend: true })),
+			transitionToReview: vi.fn(() => reviewSummary),
 			applyTurnCheckpoint: vi.fn(),
 		};
 		const clineTaskSessionService = createClineTaskSessionServiceMock();
@@ -905,7 +904,7 @@ describe("createRuntimeApi startTaskSession", () => {
 
 		expect(response).toEqual({
 			ok: true,
-			summary: { ...warnedSummary, needsManualPromptResend: true },
+			summary: reviewSummary,
 		});
 		expect(piReadinessMocks.probePiReadiness).toHaveBeenCalledWith({
 			binary: "pi",
@@ -920,11 +919,7 @@ describe("createRuntimeApi startTaskSession", () => {
 				cwd: "/tmp/existing-worktree",
 			}),
 		);
-		expect(terminalManager.applyWarningMessage).toHaveBeenCalledWith(
-			"task-1",
-			"Pi is not ready: No API key found for openai-codex. Use /login or set an API key environment variable.",
-		);
-		expect(terminalManager.applyNeedsManualPromptResend).toHaveBeenCalledWith("task-1", true);
+		expect(terminalManager.transitionToReview).toHaveBeenCalledWith("task-1", "hook");
 		expect(clineTaskSessionService.startTaskSession).not.toHaveBeenCalled();
 	});
 
